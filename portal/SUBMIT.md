@@ -15,12 +15,11 @@ This work is on the `portal` branch. Nothing here is on `master`, so the live ga
 | `dist/tenka-plain.zip` | The same game with no SDK and no ads, for sites such as itch.io. |
 | `portal/store/cover-1920x1080.png`, `cover-800x1200.png`, `cover-800x800.png` | The three cover sizes CrazyGames asks for: a street of merchant houses under one eave, the signboard 天下 TENKA hanging in the middle. |
 | `portal/store/screenshot-1280x720-*.png` | Three screenshots at their window size: the Shop, the Guests, the Chronicle. |
+| `portal/store/preview-1920x1080.mp4`, `preview-1080x1620.mp4` | The landscape (16:9, 20.0 s) and portrait (2:3, 18.2 s) preview videos, no sound, opening on the cover. They show a trade tapped and bought, a manager hired, tea served, Oda Nobunaga welcomed, and two chapters read. |
 | `portal/crazygames.js` | Connects the game to CrazyGames. It starts their SDK and saves through their Data module, so a logged-in player's progress follows them between devices. It also hides Copy save / Load a save: the portal keeps the save, and its frame can block the clipboard and `prompt()`. |
 | `portal/cover.html` | Draws the covers. Open `cover.html?w=1920&h=1080` and take a picture at that size. |
 
 **The covers use only public-domain crests:** Date, Toyotomi, Kyōgoku, Rokkaku, Amago and Satomi. Most of the game's crests are CC BY-SA, which needs a credit line that a cover has no room for. Inside the game every crest and portrait keeps its credit in the House room, and the portal build keeps that room as it is.
-
-**No video yet.** CrazyGames asks for a 15 to 20 second preview, landscape and portrait. Out of the Red's were made with the same tools, so making them for Tenka is a short job. Ask and I will make them.
 
 **The ads, all through the SDK, placed as CrazyGames' guide for idle games recommends:**
 
@@ -45,7 +44,7 @@ These steps need your own account. I did not create accounts or sign anything. I
 4. **Progress save:** choose "Yes, using the Data Module from the CrazyGames SDK".
 5. **Devices:** desktop and mobile. **Mobile orientation:** portrait. On a computer the game uses its two-column layout in their 16:9 window.
 6. **Texts:** paste from the section below.
-7. **Covers:** upload the three from `portal/store/`.
+7. **Covers and video:** upload the three covers and both videos from `portal/store/`.
 8. **Preview tool:** before sending it for review, open the game in their Preview and check:
    - progress survives a reload;
    - after five or more minutes away, with a manager hired, the "earn it again" button appears and pays;
