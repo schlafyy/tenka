@@ -1,0 +1,80 @@
+// The CrazyGames build only (portal/build.mjs puts it in front of the game): starts their SDK, then the game.
+// window.Portal is what ui.js asks for: the save store and ads, rewarded (tea, time away) and at natural breaks (a crossroads, a new beginning).
+// On any other host, or with the SDK blocked, the game runs as on the phone, with no ads and a local save.
+(function () {
+  var SDK = window.CrazyGames && window.CrazyGames.SDK, adPlaying = false, busy = false;
+  var P = window.Portal = { store: null, rewarded: null, pause: function () {}, happy: function () {}, quiet: function () { return adPlaying; },
+    desktop: !!(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) }; // only for wording: 'Click' or 'Tap'
+
+  // Copying a save in and out needs the clipboard and prompt(), which a portal's frame can block; the portal keeps the save itself.
+  var css = document.createElement('style');
+  css.textContent = '[data-act="copy"], [data-act="paste"] { display: none; } body { user-select: none; -webkit-user-select: none; }' +
+    '.adwall { position: fixed; inset: 0; z-index: 99; background: rgb(0 0 0 / 0.6); }';
+  document.head.appendChild(css);
+
+  function start(ready) {
+    ['data/map.js', 'data/game-data.js', 'data/portraits.js', 'game.js', 'ui.js', 'street.js'].forEach(function (src) {
+      var el = document.createElement('script');
+      el.src = src; el.async = false; // in order
+      if (src === 'street.js' && ready) el.onload = ready;
+      document.body.appendChild(el);
+    });
+  }
+  if (!SDK) return start();
+
+  // An ad. From its start the screen is blocked and the game silent until it ends. done(true) only when it played to the end, and only once.
+  // A watchdog ends a request that never starts (30 s) or an ad that never reports its end (2 min), so the game can never stay blocked.
+  function ad(kind, done) {
+    if (busy) return done(false, 'busy'); // one ad at a time: two breaks can fall on the same moment
+    busy = true;
+    var wall = null, dog;
+    var over = function (ok, err) {
+      if (!busy) return;
+      busy = false; adPlaying = false; clearTimeout(dog);
+      if (wall) { wall.remove(); try { SDK.game.gameplayStart(); } catch (e) { /* not fatal */ } }
+      done(ok, err);
+    };
+    dog = setTimeout(function () { over(false, 'timeout'); }, 30000);
+    try {
+      SDK.ad.requestAd(kind, {
+        adStarted: function () {
+          if (!busy) return;
+          adPlaying = true;
+          clearTimeout(dog); dog = setTimeout(function () { over(false, 'timeout'); }, 120000);
+          wall = document.createElement('div'); wall.className = 'adwall'; document.body.appendChild(wall);
+          try { SDK.game.gameplayStop(); } catch (e) { /* not fatal */ }
+        },
+        adFinished: function () { over(true); },
+        adError: function (e) { over(false, e && e.code); },
+      });
+    } catch (e) { over(false, 'other'); }
+  }
+
+  SDK.init().then(function () {
+    if (SDK.environment !== 'crazygames' && SDK.environment !== 'local') return;
+    try { SDK.data.getItem('tenka-save-3'); P.store = SDK.data; } catch (e) { /* data module off: local save */ }
+    try { P.desktop = SDK.user.systemInfo.device.type === 'desktop'; } catch (e) { /* keep the guess from the pointer */ }
+    try { SDK.game.loadingStart(); } catch (e) { /* not fatal */ }
+    var muteSetting = function () { return !!(SDK.game.settings && SDK.game.settings.muteAudio); };
+    P.quiet = function () { return adPlaying || muteSetting(); };
+    // a midgame ad only at a natural break, never in the first five minutes, and at most every three
+    var opened = Date.now(), lastBreak = 0;
+    P.pause = function () {
+      if (Date.now() - opened < 300000 || Date.now() - lastBreak < 180000) return;
+      lastBreak = Date.now(); ad('midgame', function () {});
+    };
+    P.happy = function () { try { SDK.game.happytime(); } catch (e) { /* not fatal */ } };
+    // reward(ok, why): ok only when the ad played to the end. Ads switched off for the game take the offer away for good.
+    P.rewarded = function (reward) {
+      ad('rewarded', function (ok, why) {
+        if (why === 'adsDisabled' || why === 'adblock') P.rewarded = null;
+        reward(ok, why);
+      });
+    };
+    return SDK.ad.hasAdblock().then(function (blocked) { if (blocked) P.rewarded = null; }, function () {});
+  }).catch(function () { /* SDK failed: play without it */ }).then(function () {
+    start(function () {
+      try { SDK.game.loadingStop(); SDK.game.gameplayStart(); } catch (e) { /* outside CrazyGames */ }
+    });
+  });
+}());

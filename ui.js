@@ -19,6 +19,10 @@
   let tab = 'shop', sub = 'trades', mode = 1;
   let choosing = false;        // a seal is coming down on a crossroads
   const panel = $('#panel'), view = $('#view');
+  const portal = window.Portal || null; // the web-portal build (portal/crazygames.js): its save store and ads. Null on the phone and in the iOS app.
+  const store = () => (portal && portal.store) || localStorage;
+  // in two columns (a wide, short screen) the room scrolls on its own and the shop front stays beside it
+  const scroller = () => getComputedStyle(panel).display === 'contents' ? view : panel;
   // the iOS app (Capacitor): the save is also kept in the app's own settings store, which iOS never clears to free space
   const native = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
   const prefs = native ? (Capacitor.Plugins && Capacitor.Plugins.Preferences) || (Capacitor.registerPlugin && Capacitor.registerPlugin('Preferences')) : null;
@@ -33,10 +37,10 @@
     if (!S) return;
     S.savedAt = Date.now();
     const s = JSON.stringify(S);
-    try { localStorage.setItem(KEY, s); } catch { /* private mode: the game still runs */ }
+    try { store().setItem(KEY, s); } catch { /* private mode: the game still runs */ }
     if (prefs) prefs.set({ key: KEY, value: s }).catch(() => { /* localStorage still has it */ });
   }
-  function load() { try { const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch { return null; } }
+  function load() { try { const s = store().getItem(KEY); return s ? JSON.parse(s) : null; } catch { return null; } }
 
   // ---------- dyes and crests (from the Sengoku map) ----------
   const shade = (hex, k) => {
@@ -138,6 +142,7 @@
       bits.push(r.money > 0 ? `+${fmt(r.money)} ${r.unit}` : 'nothing earned, since no trade has a manager yet');
       h += `<div class="away" role="status"><h2>While you were away, ${secs(r.seconds)}${r.capped ? ` (the first ${r.capH} hours count)` : ''}</h2>
         <p>${bits.join(' · ')}.${r.managed || r.money <= 0 ? '' : ' Trades without a manager wait for your tap.'}${r.chapters ? ` ${r.chapters} new chapter${r.chapters > 1 ? 's' : ''}.` : ''}</p>
+        ${portal && portal.rewarded && r.money > 0 && r.seconds >= 300 ? `<button class="btn go" data-act="adagain">Watch an ad: earn it again · +${fmt(r.money)} ${r.unit}</button>` : ''}
         <button class="x" data-act="dismiss" aria-label="Dismiss"><svg viewBox="0 0 12 12" fill="none"><path d="M1 1l10 10M11 1L1 11"/></svg></button></div>`;
     }
     if (S.done) h += `<div class="present"><h2>The present day</h2><p>The ${esc(CLANS[S.house].en)} have come from ${esc(P[G.house(S).home].en)} in 1467 to ${END_YEAR}. Begin again for renown, or keep growing.</p><button class="btn" data-act="tab" data-tab="house">See the house</button></div>`;
@@ -288,7 +293,7 @@
       <h2>Tea ceremony <span lang="ja">茶の湯</span></h2>
       ${!open ? `<p>The tea room is shut. Welcome Murata Jukō <span lang="ja">村田珠光</span>, the tea master, to open it.</p><button class="btn" data-act="tab" data-tab="guests">Go to the guests</button></div></section>` :
       `<p>${on ? `Tea is served: profit ×${x}${why}.` : wait ? 'The kettle is heating for the next bowl.' : `Serve tea and every trade earns ×${x} for 30 minutes${why}.`}</p>
-      ${on ? `<p class="clock"><span id="teaclock" class="num"></span> left</p>` : wait ? `<p class="clock">Ready in <span id="teaclock" class="num"></span></p>` : `<button class="btn go" data-act="tea" data-k="tea">Serve tea</button>`}</div></section>`}`;
+      ${on ? `<p class="clock"><span id="teaclock" class="num"></span> left</p>` : wait ? `<p class="clock">Ready in <span id="teaclock" class="num"></span></p>${portal && portal.rewarded ? '<button class="btn go" data-act="teaad">Watch an ad: the kettle boils now</button>' : ''}` : `<button class="btn go" data-act="tea" data-k="tea">Serve tea</button>`}</div></section>`}`;
     if (!open) return h;
     const d = S.day;
     h += help('tea', 'Tea can be served every 4 hours. Three tasks a day, new each day; each pays a twentieth of what this run has earned.');
@@ -488,16 +493,23 @@
     }
     numbers();
   }
+  // a question in the game's own window: browser confirm() can be blocked inside a game portal's frame
+  function ask(text, yes) {
+    const d = $('#ask');
+    $('#ask-text').textContent = text; $('#ask-yes').textContent = yes;
+    d.showModal();
+    return new Promise(done => d.addEventListener('close', () => done(d.returnValue === 'yes'), { once: true }));
+  }
   function toast(t) { $('#toast').innerHTML = `<span>${esc(t)}</span>`; }
 
   function setTab(t) {
     const scrolled = (setTab.pos = setTab.pos || {});
-    scrolled[tab] = panel.scrollTop;
+    scrolled[tab] = scroller().scrollTop;
     tab = t;
     $('#front').hidden = t !== 'shop'; // the shop front stands only on the shop
     document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === t ? 'page' : 'false'));
     render(true);
-    panel.scrollTop = scrolled[t] || 0;
+    scroller().scrollTop = scrolled[t] || 0;
     if (!reduced) { panel.classList.remove('fade'); void panel.offsetWidth; panel.classList.add('fade'); }
   }
   document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
@@ -509,7 +521,7 @@
   document.querySelectorAll('#hud [data-go]').forEach(b => b.addEventListener('click', () => {
     setTab(b.dataset.go);
     const r = b.id === 'renown' && panel.querySelector('.renown');
-    if (r) panel.scrollTop += r.getBoundingClientRect().top - panel.getBoundingClientRect().top - 12;
+    if (r) scroller().scrollTop += r.getBoundingClientRect().top - scroller().getBoundingClientRect().top - 12;
   }));
   // folded help and the crossroads card stay as they were left across rebuilds
   panel.addEventListener('toggle', e => {
@@ -529,7 +541,7 @@
       if (n && report) report = null;
     }
     if (act === 'mode') mode = a.dataset.m === 'max' ? 'max' : +a.dataset.m;
-    if (act === 'sub') { sub = a.dataset.sub; render(true); panel.scrollTop = 0; return; }
+    if (act === 'sub') { sub = a.dataset.sub; render(true); scroller().scrollTop = 0; return; }
     if (act === 'welcome' && G.welcome(S, id)) {
       const g = GUESTS.find(x => x.id === id);
       toast(`${g.en} joins the house`);
@@ -542,7 +554,7 @@
     }
     if (act === 'choose') {
       if (choosing) return;
-      const o = G.optionOf(a.dataset.c, a.dataset.o), go = () => { choosing = false; if (G.choose(S, a.dataset.c, a.dataset.o)) toast(o.done); render(); save(); };
+      const o = G.optionOf(a.dataset.c, a.dataset.o), go = () => { choosing = false; if (G.choose(S, a.dataset.c, a.dataset.o)) { toast(o.done); if (portal) portal.pause(); } render(); save(); };
       if (reduced) return go();
       choosing = true;
       const seal = document.createElement('b'); seal.className = 'seal'; seal.lang = 'ja'; seal.setAttribute('aria-hidden', 'true'); seal.textContent = '決';
@@ -561,11 +573,16 @@
     if (act === 'hire' && G.hire(S, id)) { toast(`${WORK[id].manager[0]} hired`); report = null; }
     if (act === 'upg' && G.buyUpgrade(S, id)) toast('Profit ×3');
     if (act === 'dismiss') report = null;
+    if (act === 'adagain' && report && portal && portal.rewarded) {
+      const r = report; report = null;
+      portal.rewarded(ok => { if (ok) { G.earn(S, r.money); toast(`+${fmt(r.money)} ${r.unit}`); } else toast('No ad could be shown, so nothing was added.'); render(true); save(); });
+    }
+    if (act === 'teaad' && portal && portal.rewarded) portal.rewarded(ok => { if (ok) G.teaNow(S); else toast('No ad could be shown.'); render(true); save(); });
     if (act === 'tab') return setTab(a.dataset.tab);
     if (act === 'read') { G.read(S, id); toast(`Profit +${Math.round(G.CHAPTER * 100)}%`); }
     if (act === 'readall') { const k = S.unread.length; while (S.unread.length) G.read(S, S.unread[0]); toast(`${k} chapters read`); }
     if (act === 'older') older += 50;
-    if (act === 'again' && confirm(`Begin again in 1467? You gain ${fmt(G.renownGain(S))} renown for good; trades, provinces and money start over.`)) return showPick('again');
+    if (act === 'again' && await ask(`Begin again in 1467? You gain ${fmt(G.renownGain(S))} renown for good; trades, provinces and money start over.`, 'Begin again')) return showPick('again');
     if (act === 'copy') {
       const code = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
       try { await navigator.clipboard.writeText(code); toast('Save copied'); } catch { prompt('Copy your save:', code); }
@@ -575,7 +592,7 @@
       if (!code) return;
       try { const T = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (T.v !== 3 || !HOUSES.some(h => h.clan === T.house) || !T.meta || !T.lv || !Array.isArray(T.reach) || !(T.money >= 0)) throw 0; S = fresh(T); topKey = ''; toast('Save loaded'); } catch { alert('That is not a save from this game.'); }
     }
-    if (act === 'restart' && confirm('Start over with a new house in 1467? This run is lost; renown and treasures stay.')) return showPick('restart');
+    if (act === 'restart' && await ask('Start over with a new house in 1467? This run is lost; renown and treasures stay.', 'Start over')) return showPick('restart');
     render(); save();
   });
 
@@ -602,6 +619,7 @@
         box.hidden = true; $('#app').inert = false;
         report = null; older = 25; topKey = '';
         sub = 'trades'; setTab('shop'); save();
+        if (portal && why) portal.pause(); // a new beginning: the natural break for an ad
       }
     };
   }
@@ -652,7 +670,7 @@
       if (S.savedAt) { last = S.savedAt; catchUp(Date.now()); }
       setTab('shop');
     } else {
-      for (const k of ['tenka-save-1', 'tenka-save-2']) try { localStorage.removeItem(k); } catch { /* nothing to clear */ }
+      for (const k of ['tenka-save-1', 'tenka-save-2']) try { store().removeItem(k); } catch { /* nothing to clear */ }
       showPick(null);
     }
   }

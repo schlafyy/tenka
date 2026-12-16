@@ -8,3 +8,6 @@ fonts-src/
 # the iOS app build: packages, the copied game files, and what Capacitor generates
 node_modules/
 www/
+
+# the web-portal builds from portal/build.mjs
+dist/

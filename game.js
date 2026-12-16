@@ -203,6 +203,7 @@ const G = (() => {
   const teaX = S => doing(S, 'tea').length ? 3 : TEA_X;
   const teaOn = S => !!S.tea && S.t < S.tea.until;
   const teaReadyIn = S => Math.max(0, (S.tea ? S.tea.next : 0) - S.t);
+  const teaNow = S => { if (S.tea && !teaOn(S)) S.tea.next = S.t; }; // the kettle boils at once (the web-portal version's ad)
   function serveTea(S) {
     if (!roomOpen(S, 'tea') || teaReadyIn(S) > 0) return false;
     S.tea = { until: S.t + TEA_LEN, next: S.t + TEA_EVERY };
@@ -419,7 +420,7 @@ const G = (() => {
     return (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : v.toFixed(0)) + '\u00a0' + UNITS[k]; // a number never wraps away from its scale word
   }
 
-  return { GOOD, ROUTE, clerks, routesOpen, tripsReady, tripPay, sendTrip, unload, PATH, chosen, crossings, choose, optionOf, TEA_LEN, TEA_EVERY, BOND_MAX, doing, bond, workBoost, visitors, nextGuest, welcomeCost, welcome, roomOpen, teaX, teaOn, teaReadyIn, serveTea,
+  return { GOOD, ROUTE, clerks, routesOpen, tripsReady, tripPay, sendTrip, unload, PATH, chosen, crossings, choose, optionOf, TEA_LEN, TEA_EVERY, BOND_MAX, doing, bond, workBoost, visitors, nextGuest, welcomeCost, welcome, roomOpen, teaX, teaOn, teaReadyIn, teaNow, serveTea,
     daily, taskPay, taskDone, claimTask,
     T, SPEED_AT, PROFIT_AT, PROVINCE, CHAPTER, TREASURE, RENOWN, AWAY_HOURS, PIDS, rand, yearFor, earnedFor, ageOf, eraOf, kanjiYear, money,
     holdersAt, house, isOpen, profitAll, cycle, payout, rate, income, priceOf, maxBuy, offer, buy, nextMilestone, run, managerCost, hire, upgrades,
