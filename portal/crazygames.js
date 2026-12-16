@@ -57,6 +57,8 @@
     try { SDK.game.loadingStart(); } catch (e) { /* not fatal */ }
     var muteSetting = function () { return !!(SDK.game.settings && SDK.game.settings.muteAudio); };
     P.quiet = function () { return adPlaying || muteSetting(); };
+    // the sounds read the setting themselves; registering is what tells CrazyGames the game honours their mute
+    try { SDK.game.addSettingsChangeListener(function () {}); } catch (e) { /* not fatal */ }
     // a midgame ad only at a natural break, never in the first five minutes, and at most every three
     var opened = Date.now(), lastBreak = 0;
     P.pause = function () {
