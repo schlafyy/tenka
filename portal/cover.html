@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Store pictures for the portals. Open as cover.html?w=1920&h=1080 (also 800x1200, 800x800) and take a picture at that size.
+     A street of merchant houses under one long eave, the game's signboard hanging in the middle.
+     Only public-domain crests are used here: a cover carries no credits line, and the CC BY-SA crests need one. -->
+<title>Tenka: cover</title>
+<style>
+@font-face { font-family: 'Shippori'; src: url(../fonts/mincho-700.woff2) format('woff2'); font-weight: 700; }
+@font-face { font-family: 'Brush'; src: url(../fonts/brush-400.woff2) format('woff2'); }
+html, body { margin: 0; overflow: hidden; }
+body { position: relative; background: #2c2019; }
+.eave { position: absolute; left: 0; right: 0; top: 0; z-index: 2; background: url(../art/eave.svg) 0 100% / var(--t) calc(var(--t) * 30 / 26) repeat-x, url(../art/roof.svg) 0 0 / var(--t) calc(var(--t) * 14 / 26) repeat, #34363a; }
+.beam { position: absolute; left: 0; right: 0; z-index: 2; background: repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 2px, transparent 2px 14px, rgba(0,0,0,.06) 14px 16px, transparent 16px 38px), linear-gradient(#47352a, #3b2b21); box-shadow: 0 6px 8px rgba(0,0,0,.35); }
+.row { position: absolute; left: 0; right: 0; display: flex; }
+.house { flex: none; position: relative; display: flex; gap: var(--g); padding: 0 var(--g); background: linear-gradient(#1a130f, #2c2019); overflow: hidden; }
+.pn { flex: 1; position: relative; overflow: hidden; background:
+    repeating-linear-gradient(0deg, rgba(0,0,0,.045) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, rgba(0,0,0,.12), transparent 12%, rgba(0,0,0,.05) 32%, transparent 44%, rgba(255,255,255,.035) 58%, transparent 70%, rgba(0,0,0,.06) 86%, rgba(0,0,0,.13)), var(--dye);
+  box-shadow: inset 0 calc(var(--u) * 16) 0 rgba(0,0,0,.16), inset 0 calc(var(--u) * 17) 0 rgba(255,255,255,.07); }
+.pn.m { flex: 0 0 var(--m); }
+.pn svg { position: absolute; top: calc(var(--at) + var(--u) * 8); width: var(--c); height: var(--c); margin-top: calc(var(--c) / -2); }
+.pn.l svg { left: calc(100% + var(--g) + var(--m) / 2 - var(--c) / 2); }
+.pn.m svg { left: calc(50% - var(--c) / 2); }
+.pn.r svg { left: calc(0px - var(--g) - var(--m) / 2 - var(--c) / 2); }
+.pn b { position: absolute; left: 50%; top: calc(var(--u) * 30); transform: translateX(-50%); writing-mode: vertical-rl; font: 400 calc(var(--u) * 30)/1 'Brush', serif; color: #fff; letter-spacing: .04em; }
+.street { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(#e8dfd0, #d9ccb7); box-shadow: inset 0 3px 0 rgba(44,32,25,.12); }
+/* the signboard: dark wood, a gilt rule inside, the name brushed in gold; hung from the beam on two cords */
+.sign { position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); padding: .16em .34em .14em; text-align: center; white-space: nowrap;
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 2px, transparent 2px 9px), linear-gradient(#3b2b21, #2c2019);
+  border-radius: .04em; box-shadow: 0 .05em .09em rgba(0,0,0,.5), inset 0 0 0 .02em #1d150f; color: #e2c27f; }
+.sign::before { content: ''; position: absolute; inset: .05em; border: .012em solid rgba(226,194,127,.55); border-radius: .02em; pointer-events: none; }
+.sign::after { content: ''; position: absolute; left: 18%; right: 18%; bottom: 100%; height: var(--cord); border: solid #1d150f; border-width: 0 .02em; }
+.sign .ja { display: block; font: 400 1em/1.08 'Brush', serif; letter-spacing: .06em; }
+.sign .en { display: block; margin-top: .05em; font: 700 .3em/1 'Shippori', serif; letter-spacing: .32em; padding-left: .32em; color: #f1e7d6; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <filter id="resist" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -1.2 -1.2 -1.2 2.6 0"/></filter>
+  <filter id="resist-inv" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 2.2 0 0 -.55"/></filter>
+</defs></svg>
+<div class="eave" id="eave"></div><div class="beam" id="beam"></div>
+<div class="row" id="row"></div>
+<div class="street" id="street"></div>
+<h1 class="sign" id="sign"><span class="ja">天下</span><span class="en">TENKA</span></h1>
+<script src="../data/map.js"></script>
+<script src="../data/game-data.js"></script>
+<script>
+  var q = new URLSearchParams(location.search), W = +q.get('w') || 1920, H = +q.get('h') || 1080;
+  document.body.style.width = W + 'px'; document.body.style.height = H + 'px';
+  // as ui.js: a dye darkened until white reads on it
+  var shade = function (hex, k) { var n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255];
+    return '#' + c.map(function (v) { return Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k).toString(16).padStart(2, '0'); }).join(''); };
+  var lum = function (hex) { var n = parseInt(hex.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255].map(function (v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }).reduce(function (a, v, i) { return a + v * [.2126, .7152, .0722][i]; }, 0); };
+  var curtain = function (clan) { var d = DYES[CLANS[clan].dye], k = 0; while (1.05 / (lum(shade(d, k)) + .05) < 4.5 && k > -.6) k -= .05; return shade(d, k); };
+  var clans = ['rokkaku', 'shimazu', 'kyogoku', 'date', 'toyotomi', 'amago', 'satomi']; // public-domain crests only
+  var wide = W > H, u = wide ? H / 760 : W / 640; // one unit: a pixel of the phone's shop front, scaled
+  var eaveH = Math.round(u * 70), beamH = Math.round(u * 14), rowTop = eaveH + beamH;
+  var rowH = H - rowTop - Math.round(H * 0.07); // the curtains reach nearly to the foot: a strip of street below
+  var houseW = Math.round(wide ? rowH * .78 : W / 2), n = Math.ceil(W / houseW) | 1, crestAt = wide ? .5 : .7; // odd: one house stands behind the sign
+  if (n * houseW < W + houseW) n += 2; // on the tall cover the sign hangs high and the crests sit lower
+  document.body.style.setProperty('--u', u + 'px');
+  document.body.style.setProperty('--t', Math.round(u * 34) + 'px');
+  var eave = document.getElementById('eave'), beam = document.getElementById('beam'), row = document.getElementById('row'), street = document.getElementById('street');
+  eave.style.height = eaveH + 'px'; beam.style.top = eaveH + 'px'; beam.style.height = beamH + 'px';
+  row.style.top = rowTop + 'px'; row.style.height = rowH + 'px';
+  row.style.left = Math.round(W / 2 - houseW * n / 2) + 'px'; // a house is centred under the sign
+  street.style.top = (rowTop + rowH) + 'px';
+  var html = '';
+  for (var i = 0; i < n; i++) {
+    var c = clans[(i + clans.length * 9 - Math.floor(n / 2) + 3) % clans.length], cr = CRESTS[c];
+    var img = '<svg viewBox="0 0 40 40"><image href="../' + cr.src + '" width="40" height="40" filter="url(#resist' + (cr.invert ? '-inv' : '') + ')"/></svg>';
+    html += '<div class="house" style="width:' + houseW + 'px;--dye:' + curtain(c) + ';--g:' + Math.round(u * 6) + 'px;--m:' + Math.round(u * 120) + 'px;--c:' + Math.round(Math.min(houseW * .5, rowH * .42)) + 'px;--at:' + crestAt * 100 + '%">' +
+      '<span class="pn l">' + img + '<b>' + CLANS[c].ja + '</b></span><span class="pn m">' + img + '</span><span class="pn r">' + img + '</span></div>';
+  }
+  row.innerHTML = html;
+  var sign = document.getElementById('sign'), size = Math.round(wide ? H * 0.2 : W === H ? W * 0.2 : W * 0.26);
+  sign.style.fontSize = size + 'px';
+  document.fonts.ready.then(function () { // measured once the brush font is in
+    var mid = rowTop + rowH * (crestAt === .5 ? .5 : .3), top = Math.round(mid - sign.offsetHeight / 2); // hung from the beam on two cords
+    sign.style.top = top + 'px';
+    sign.style.setProperty('--cord', (top - rowTop) + 'px');
+  });
+</script>
+</body>
+</html>
