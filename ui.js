@@ -17,6 +17,7 @@
   let report = null;           // what happened while you were away, until dismissed or the next purchase
   let older = 25;              // chronicle entries shown
   let tab = 'shop', sub = 'trades', mode = 1;
+  let adWait = false;          // a rewarded ad asked for and not yet over
   let choosing = false;        // a seal is coming down on a crossroads
   const panel = $('#panel'), view = $('#view');
   const portal = window.Portal || null; // the web-portal build (portal/crazygames.js): its save store and ads. Null on the phone and in the iOS app.
@@ -496,7 +497,10 @@
   // a question in the game's own window: browser confirm() can be blocked inside a game portal's frame
   function ask(text, yes) {
     const d = $('#ask');
+    if (!d.showModal) return Promise.resolve(confirm(text)); // Safari before 15.4
+    if (d.open) return Promise.resolve(false);
     $('#ask-text').textContent = text; $('#ask-yes').textContent = yes;
+    d.returnValue = ''; // Escape keeps the last answer otherwise
     d.showModal();
     return new Promise(done => d.addEventListener('close', () => done(d.returnValue === 'yes'), { once: true }));
   }
@@ -573,11 +577,15 @@
     if (act === 'hire' && G.hire(S, id)) { toast(`${WORK[id].manager[0]} hired`); report = null; }
     if (act === 'upg' && G.buyUpgrade(S, id)) toast('Profit ×3');
     if (act === 'dismiss') report = null;
-    if (act === 'adagain' && report && portal && portal.rewarded) {
-      const r = report; report = null;
-      portal.rewarded(ok => { if (ok) { G.earn(S, r.money); toast(`+${fmt(r.money)} ${r.unit}`); } else toast('No ad could be shown, so nothing was added.'); render(true); save(); });
+    // a reward goes to the run it was offered in; a failed ad leaves the offer standing
+    if (act === 'adagain' && report && !adWait && portal && portal.rewarded) {
+      const r = report, S0 = S; adWait = true;
+      portal.rewarded(ok => { adWait = false; if (ok && S === S0) { if (report === r) report = null; G.earn(S, r.money); toast(`+${fmt(r.money)} ${r.unit}`); } else if (!ok) toast('No ad could be shown, so nothing was added.'); render(true); save(); });
     }
-    if (act === 'teaad' && portal && portal.rewarded) portal.rewarded(ok => { if (ok) G.teaNow(S); else toast('No ad could be shown.'); render(true); save(); });
+    if (act === 'teaad' && !adWait && portal && portal.rewarded) {
+      const S0 = S; adWait = true;
+      portal.rewarded(ok => { adWait = false; if (ok && S === S0) G.teaNow(S); else if (!ok) toast('No ad could be shown.'); render(true); save(); });
+    }
     if (act === 'tab') return setTab(a.dataset.tab);
     if (act === 'read') { G.read(S, id); toast(`Profit +${Math.round(G.CHAPTER * 100)}%`); }
     if (act === 'readall') { const k = S.unread.length; while (S.unread.length) G.read(S, S.unread[0]); toast(`${k} chapters read`); }

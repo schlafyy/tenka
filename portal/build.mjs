@@ -18,6 +18,7 @@ function page(withSdk) {
   cut(/<link rel="manifest"[^>]*>\n/);
   cut(/<link rel="apple-touch-icon"[^>]*>\n/);
   cut(/<meta name="(apple-)?mobile-web-app-[^>]*>\n/g);
+  cut(/<script>\nif \('serviceWorker'[^\n]*\n<\/script>\n/);
   cut(new RegExp(SCRIPTS.map((s) => `<script src="${s.replace('.', '\\.')}"></script>\n`).join('')));
   html = html.replace('</head>', (withSdk ? SDK + '\n' : '') + '</head>').replace('</body>', '<script src="crazygames.js"></script>\n</body>');
   if (!html.includes('crazygames.js')) throw new Error('no </body>');
