@@ -6,6 +6,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fmt = G.fmt, P = GEO.provinces, PIDS = G.PIDS;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const [Tap, tap] = matchMedia('(hover: hover) and (pointer: fine)').matches ? ['Click', 'click'] : ['Tap', 'tap']; // a mouse clicks, a finger taps
   const KEY = 'tenka-save-3';
   const WORK = Object.fromEntries(WORKS.map(w => [w.id, w]));
   const CHAPTER = Object.fromEntries([...EVENTS, ...LATER_EVENTS].map(e => [e.id, e]));
@@ -125,7 +126,7 @@
     const home = G.tripsReady(S), n = G.clerks(S), free = n - S.trips.length;
     if (home.length) chip('clerkchip', '旅', 'Clerk home', `from ${esc(G.ROUTE[home[0].route].to)}`, 'go');
     else if (S.trips.length) chip('clerkchip', '旅', S.trips.length > 1 ? `${S.trips.length} clerks out` : 'Clerk out', `back in ${secs(Math.min(...S.trips.map(t => t.until - S.t)))}`, '');
-    else chip('clerkchip', '旅', `${n} clerk${n > 1 ? 's' : ''} free`, 'send one out', free && G.routesOpen(S).length ? 'go' : '');
+    else chip('clerkchip', '旅', `${n} clerk${n > 1 ? 's' : ''} free`, 'send one out', free && G.routesOpen(S).length && S.earned ? 'go' : '');
   }
 
   // ---------- the panel views ----------
@@ -143,11 +144,13 @@
     if (S.done) h += `<div class="present"><h2>The present day</h2><p>The ${esc(CLANS[S.house].en)} have come from ${esc(P[G.house(S).home].en)} in 1467 to ${END_YEAR}. Begin again for renown, or keep growing.</p><button class="btn" data-act="tab" data-tab="house">See the house</button></div>`;
     const cross = G.crossings(S)[0];
     if (cross) h += crossCard(cross);
-    if (!Object.keys(S.mgr).length && S.year < 1500) h += `<p class="tip">Tap a trade's square to run it. A full bar pays out. Managers run trades for you, even while you are away.</p>`;
+    // the very first minute: one thing to do, said plainly, and nothing else asking for attention (see dots)
+    if (!S.earned) h += `<p class="tip first">${Tap} the gold square to run the rice paddies. When the bar fills, it pays.</p>`;
+    else if (!Object.keys(S.mgr).length && S.year < 1500) h += `<p class="tip">${Tap} a trade's square to run it. A full bar pays out. Managers run trades for you, even while you are away.</p>`;
     h += `<div class="modes" role="group" aria-label="How many to buy"><span aria-hidden="true">BUY</span>${MODES.map(([m, l]) => `<button data-act="mode" data-m="${m}" aria-pressed="${mode === m}">${l}</button>`).join('')}</div>`;
     for (const w of WORKS.filter(w => G.isOpen(S, w.id))) {
       const id = w.id, ms = G.nextMilestone(S, id);
-      const meta = [S.mgr[id] ? `${CHECK}${esc(w.manager[0])}` : S.lv[id] ? 'Tap the square to run' : '', ms ? `${ms.what === 'speed' ? 'twice as fast' : 'profit ×3'} at ${ms.at}` : ''].filter(Boolean).join(' · ');
+      const meta = [S.mgr[id] ? `${CHECK}${esc(w.manager[0])}` : S.lv[id] ? `${Tap} the square to run` : '', ms ? `${ms.what === 'speed' ? 'twice as fast' : 'profit ×3'} at ${ms.at}` : ''].filter(Boolean).join(' · ');
       h += `<div class="trade" data-id="${id}">
         <button class="tile" data-act="run" data-id="${id}" data-k="run-${id}" aria-label="Run the ${esc(w.en.toLowerCase())}"><span class="g" lang="ja">${w.glyph}</span><span class="lv num">${S.lv[id] || 0}</span></button>
         <div class="body"><h3>${esc(w.en)} <span lang="ja">${w.ja}</span></h3>
@@ -404,7 +407,7 @@
     $('#coin').textContent = unit() === 'yen' ? '円' : '石';
     paintChips();
     const inc = G.income(S);
-    $('#rate').textContent = inc > 0 ? `+${fmt(inc)} a second` : 'tap a trade to earn';
+    $('#rate').textContent = inc > 0 ? `+${fmt(inc)} a second` : `${tap} a trade to earn`;
     const all = G.profitAll(S);
     for (const r of rows) {
       const id = r.id, c = G.cycle(S, id), p = S.prog[id], fast = S.mgr[id] && c < .25, lv = S.lv[id] || 0;
@@ -434,6 +437,7 @@
     }
   }
   function dots() {
+    if (!S.earned) { for (const t of ['shop', 'guests', 'trips', 'tea', 'chron']) dot(t, 0); if (doorWas !== '') { doorWas = ''; $('#door').innerHTML = ''; } return; }
     const ups = G.upgrades(S).filter(u => u.open && !u.owned && u.cost <= S.money).length;
     const mgrs = WORKS.filter(w => G.isOpen(S, w.id) && !S.mgr[w.id] && G.managerCost(S, w.id) <= S.money).length;
     G.daily(S, new Date().toDateString());
@@ -468,7 +472,7 @@
   let structKey = '', topKey = '';
   function render(force) {
     if (!S) return;
-    const shop = { trades: () => [(G.crossings(S)[0] || {}).id, WORKS.filter(w => G.isOpen(S, w.id)).length, Object.keys(S.mgr).join(), WORKS.map(w => { const m = G.nextMilestone(S, w.id); return m && m.at; }).join(), S.done, !!report, mode],
+    const shop = { trades: () => [(G.crossings(S)[0] || {}).id, WORKS.filter(w => G.isOpen(S, w.id)).length, Object.keys(S.mgr).join(), !S.earned, WORKS.map(w => { const m = G.nextMilestone(S, w.id); return m && m.at; }).join(), S.done, !!report, mode],
       upgrades: () => [S.upg.length, G.upgrades(S).filter(u => u.open).length], managers: () => [Object.keys(S.mgr).length, WORKS.filter(w => G.isOpen(S, w.id)).length] };
     const bits = { shop: () => [sub, ...shop[sub]()],
       guests: () => [S.guests.join(), G.visitors(S).map(g => g.id).join(), (G.nextGuest(S) || {}).id, WORKS.filter(w => G.isOpen(S, w.id)).length],
